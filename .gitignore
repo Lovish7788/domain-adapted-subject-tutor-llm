@@ -1,0 +1,19 @@
+# Virtual environments & Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Hugging Face / model / training outputs
+outputs/
+checkpoints/
+results/
+logs/
+*.log
+.hf_cache/
+
+# Generated split files (optional to regenerate via validate_data.py)
+# Keep dataset.jsonl tracked; ignore temporary OS files
+.DS_Store
+Thumbs.db
