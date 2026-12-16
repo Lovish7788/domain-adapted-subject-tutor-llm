@@ -29,7 +29,7 @@ def classify_task(user_content: str) -> str:
     return "Answer Question"
 
 
-def validate_row(line_num: int, raw_line: str) -> tuple[dict, str]:
+def validate_row(line_num: int, raw_line: str) -> tuple[dict, str, str]:
     """Parse and validate a single JSONL record."""
     try:
         record = json.loads(raw_line)
@@ -43,6 +43,7 @@ def validate_row(line_num: int, raw_line: str) -> tuple[dict, str]:
     if not isinstance(messages, list):
         raise ValueError(f"Line {line_num}: 'messages' must be a list")
 
+    roles_in_order: list[str] = []
     role_map: dict[str, str] = {}
     for idx, msg in enumerate(messages):
         if not isinstance(msg, dict):
@@ -53,14 +54,21 @@ def validate_row(line_num: int, raw_line: str) -> tuple[dict, str]:
             raise ValueError(f"Line {line_num}, message {idx}: Missing or empty 'role'")
         if not isinstance(content, str) or not content.strip():
             raise ValueError(f"Line {line_num}, message {idx} ({role}): Empty 'content'")
+        roles_in_order.append(role)
         role_map[role] = content.strip()
 
     missing_roles = [r for r in REQUIRED_ROLES if r not in role_map]
     if missing_roles:
         raise ValueError(f"Line {line_num}: Missing required roles: {missing_roles}")
 
-    task_type = classify_task(role_map["user"])
-    return record, task_type
+    if tuple(roles_in_order) != REQUIRED_ROLES:
+        raise ValueError(
+            f"Line {line_num}: Expected role order {list(REQUIRED_ROLES)}, got {roles_in_order}"
+        )
+
+    user_prompt = role_map["user"]
+    task_type = classify_task(user_prompt)
+    return record, task_type, user_prompt
 
 
 def stratified_split(
@@ -107,13 +115,20 @@ def main() -> None:
 
     records_with_tasks: list[tuple[dict, str]] = []
     class_counts: Counter[str] = Counter()
+    seen_prompts: dict[str, int] = {}
 
     with dataset_path.open("r", encoding="utf-8") as f:
         for line_num, raw_line in enumerate(f, start=1):
             stripped = raw_line.strip()
             if not stripped:
                 continue
-            record, task_type = validate_row(line_num, stripped)
+            record, task_type, user_prompt = validate_row(line_num, stripped)
+            prompt_key = user_prompt.lower()
+            if prompt_key in seen_prompts:
+                raise ValueError(
+                    f"Line {line_num}: Duplicate user prompt (first seen on line {seen_prompts[prompt_key]}): {user_prompt}"
+                )
+            seen_prompts[prompt_key] = line_num
             records_with_tasks.append((record, task_type))
             class_counts[task_type] += 1
 
@@ -121,7 +136,7 @@ def main() -> None:
     if total == 0:
         raise ValueError("dataset.jsonl contains 0 valid records.")
 
-    print(f"Validated {total} records in {dataset_path.name} (0 errors).")
+    print(f"Validated {total} unique records in {dataset_path.name} (0 errors).")
     print("\nClass distribution across task types:")
     for task_type in ("Explain Concept", "Answer Question", "Generate Example"):
         count = class_counts.get(task_type, 0)

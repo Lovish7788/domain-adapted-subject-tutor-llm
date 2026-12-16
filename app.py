@@ -18,7 +18,7 @@ for _no_proxy_var in ("NO_PROXY", "no_proxy"):
 import gradio as gr
 import torch
 from peft import PeftModel
-from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig, PreTrainedModel
 
 MODEL_ID = "Qwen/Qwen2.5-1.5B-Instruct"
 ADAPTER_DIR = Path("./lora_adapter")
@@ -45,47 +45,48 @@ EXAMPLES = [
 
 
 def load_tutor_model():
-    """Load 4-bit base model and attach the trained LoRA adapter (offline-first)."""
+    """Load base model (4-bit NF4 on CUDA, FP32 fallback on CPU) and attach LoRA adapter."""
     if not ADAPTER_DIR.exists():
         raise FileNotFoundError(
             f"LoRA adapter directory not found at {ADAPTER_DIR.resolve()}. Run `python train.py` first."
         )
 
-    bnb_config = BitsAndBytesConfig(
-        load_in_4bit=True,
-        bnb_4bit_quant_type="nf4",
-        bnb_4bit_compute_dtype=torch.float16,
-        bnb_4bit_use_double_quant=True,
-    )
+    use_cuda = torch.cuda.is_available()
+    load_kwargs: dict = {
+        "device_map": {"": 0} if use_cuda else "auto",
+    }
+    if use_cuda:
+        load_kwargs["quantization_config"] = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.float16,
+            bnb_4bit_use_double_quant=True,
+        )
+    else:
+        load_kwargs["torch_dtype"] = torch.float32
 
-    from transformers import PreTrainedModel
-
-    extra_kwargs: dict = {}
     if hasattr(PreTrainedModel, "set_use_kernels"):
-        extra_kwargs["use_kernels"] = False
+        load_kwargs["use_kernels"] = False
 
     try:
         tokenizer = AutoTokenizer.from_pretrained(MODEL_ID, local_files_only=True)
         base_model = AutoModelForCausalLM.from_pretrained(
             MODEL_ID,
-            quantization_config=bnb_config,
-            device_map={"": 0} if torch.cuda.is_available() else "auto",
             local_files_only=True,
-            **extra_kwargs,
+            **load_kwargs,
         )
     except OSError:
         tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
         base_model = AutoModelForCausalLM.from_pretrained(
             MODEL_ID,
-            quantization_config=bnb_config,
-            device_map={"": 0} if torch.cuda.is_available() else "auto",
-            **extra_kwargs,
+            **load_kwargs,
         )
 
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
     model = PeftModel.from_pretrained(base_model, str(ADAPTER_DIR))
+    model.config.use_cache = True
     model.eval()
     return model, tokenizer
 
@@ -104,7 +105,12 @@ def build_user_prompt(task_mode: str, user_input: str) -> str:
     return f"{prefix}{cleaned}"
 
 
-def generate_tutor_response(task_mode: str, topic_or_question: str) -> str:
+def generate_tutor_response(
+    task_mode: str,
+    topic_or_question: str,
+    max_new_tokens: int = 450,
+    temperature: float = 0.2,
+) -> str:
     """Format the chat prompt and generate an academic tutor response."""
     if not topic_or_question or not topic_or_question.strip():
         return "Please enter a Computer Science / Neural Networks topic or question."
@@ -123,21 +129,26 @@ def generate_tutor_response(task_mode: str, topic_or_question: str) -> str:
     inputs = TOKENIZER(formatted_prompt, return_tensors="pt").to(MODEL.device)
     input_len = inputs["input_ids"].shape[1]
 
+    gen_kwargs: dict = {
+        "repetition_penalty": 1.15,
+        "max_new_tokens": int(max_new_tokens),
+        "pad_token_id": TOKENIZER.pad_token_id,
+        "eos_token_id": TOKENIZER.eos_token_id,
+        "use_cache": True,
+    }
+    temp = float(temperature)
+    if temp > 0.0:
+        gen_kwargs["do_sample"] = True
+        gen_kwargs["temperature"] = temp
+        gen_kwargs["top_p"] = 0.9
+    else:
+        gen_kwargs["do_sample"] = False
+
     with torch.no_grad():
-        output_ids = MODEL.generate(
-            **inputs,
-            do_sample=True,
-            temperature=0.3,
-            top_p=0.9,
-            repetition_penalty=1.15,
-            max_new_tokens=400,
-            pad_token_id=TOKENIZER.pad_token_id,
-            eos_token_id=TOKENIZER.eos_token_id,
-        )
+        output_ids = MODEL.generate(**inputs, **gen_kwargs)
 
     generated_tokens = output_ids[0][input_len:]
-    response = TOKENIZER.decode(generated_tokens, skip_special_tokens=True).strip()
-    return response
+    return TOKENIZER.decode(generated_tokens, skip_special_tokens=True).strip()
 
 
 def create_demo() -> gr.Blocks:
@@ -145,7 +156,7 @@ def create_demo() -> gr.Blocks:
     with gr.Blocks(title="Domain-Adapted Subject Tutor LLM") as demo:
         gr.Markdown(
             "# Domain-Adapted Subject Tutor LLM\n"
-            "Local offline **Qwen2.5-1.5B-Instruct** fine-tuned with **4-bit QLoRA** "
+            "Local offline **Qwen2.5-1.5B-Instruct** fine-tuned with **4-bit NF4 QLoRA** "
             "on Computer Science & Neural Networks fundamentals."
         )
 
@@ -161,6 +172,21 @@ def create_demo() -> gr.Blocks:
                     label="Topic or Question",
                     placeholder="e.g., Backpropagation, Why use LayerNorm in Transformers?, or Solve XOR in PyTorch...",
                 )
+                with gr.Accordion("Generation Settings", open=False):
+                    max_tokens_slider = gr.Slider(
+                        minimum=150,
+                        maximum=800,
+                        value=450,
+                        step=50,
+                        label="Max New Tokens",
+                    )
+                    temp_slider = gr.Slider(
+                        minimum=0.0,
+                        maximum=0.8,
+                        value=0.2,
+                        step=0.05,
+                        label="Temperature (0 = Greedy)",
+                    )
                 submit_btn = gr.Button("Ask Tutor", variant="primary")
 
             with gr.Column(scale=2):
@@ -185,12 +211,12 @@ def create_demo() -> gr.Blocks:
 
         submit_btn.click(
             fn=generate_tutor_response,
-            inputs=[task_mode, user_input],
+            inputs=[task_mode, user_input, max_tokens_slider, temp_slider],
             outputs=output_box,
         )
         user_input.submit(
             fn=generate_tutor_response,
-            inputs=[task_mode, user_input],
+            inputs=[task_mode, user_input, max_tokens_slider, temp_slider],
             outputs=output_box,
         )
 
