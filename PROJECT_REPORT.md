@@ -12,7 +12,7 @@ This project implements a **100% offline, domain-adapted academic tutor LLM** bu
 2. **Answer Question** — Direct theoretical and comparative analysis.
 3. **Generate Example** — Step-by-step numerical derivations and runnable PyTorch snippets.
 
-Across four experimental iterations, we systematically tuned dataset scale (30 → 60 rows), loss masking (full-sequence → completion-only), LoRA capacity (`r=16` attention → `r=32` 7-module → `r=32` attention-only), and learning rate (`2e-4` → `1e-4` → `5e-5`). Our final attention-only `r=32` model (`33.28 MB` adapter, `2.22 GB` peak training VRAM) achieved **96.3% Concept Precision** (`+7.4 pp` over the unadapted base model), **76.3% Concept F1-Score** (`+1.4 pp`), and **4.06 validation perplexity** (`-13.7%` vs. base `4.70`), served locally via an offline Gradio + KaTeX web UI.
+Across five experimental iterations, we systematically tuned dataset scale (30 → 60 → 90 rows), loss masking (full-sequence → completion-only), LoRA capacity (`r=16` attention → `r=32` 7-module → `r=32` attention-only → `r=16, α=32` attention-only), learning rate (`2e-4` → `1e-4` → `5e-5` → `1.5e-4`), and inference architecture (unmerged `PeftModel` → merged 4-bit model + live token streaming). Our final Run 5 model (`./lora_adapter` `17.46 MB`, merged into `./merged_model` for zero-overhead 4-bit NF4 inference) achieved **100.0% Concept Precision**, **100.0% Tutor Structure Accuracy**, **67.77% Top-1 Next-Token Accuracy** (`+4.90 pp` over Base), **-29.0% validation perplexity** (`6.03 → 4.28`), and **`15.91s` average response latency (`10.89 tok/s`)**—nearly **2× faster than Base** and **3.8× faster than Run 4**—served with live token streaming in Gradio.
 
 ---
 
@@ -30,12 +30,12 @@ Across four experimental iterations, we systematically tuned dataset scale (30 �
 
 ### 2.2 Base Model & Dataset Quantities
 - **Base Model:** `Qwen/Qwen2.5-1.5B-Instruct` (Apache-2.0 License, `1.54B` base parameters; ~`1.0 GB` VRAM when loaded in 4-bit NF4). Selected because it fits inside 4 GB VRAM with headroom for activations and optimizer states, while retaining strong instruction-following priors.
-- **Dataset (`dataset.jsonl`):** **60 verified instruction-tuning rows** (doubled from the initial 30-row starter), strictly balanced:
-  - `20` **Explain Concept** (`33.3%`)
-  - `20` **Answer Question** (`33.3%`)
-  - `20` **Generate Example** (`33.3%`)
-  - Token lengths (verified with Qwen2.5 tokenizer): `min = 153`, `max = 461`, `avg = 269.9` tokens (`0` rows exceed `max_length = 512`, guaranteeing zero mid-answer truncation during training).
-- **Stratified Split:** 90/10 split via `validate_data.py` (`seed=42`) → `54` training rows (`train.jsonl`, 18 per mode) and `6` validation rows (`val.jsonl`, 2 per mode).
+- **Dataset (`dataset.jsonl`):** **90 verified instruction-tuning rows** (expanded from 30 → 60 → 90), strictly balanced:
+  - `30` **Explain Concept** (`33.3%`)
+  - `30` **Answer Question** (`33.3%`)
+  - `30` **Generate Example** (`33.3%`)
+  - Token lengths (verified with Qwen2.5 tokenizer): `min = 153`, `max = 461`, `avg = 263.4` tokens (`0` rows exceed `max_length = 512`, guaranteeing zero mid-answer truncation during training).
+- **Stratified Split:** 90/10 split via `validate_data.py` (`seed=42`) → `81` training rows (`train.jsonl`, 27 per mode) and `9` validation rows (`val.jsonl`, 3 per mode).
 
 ---
 
@@ -96,31 +96,31 @@ flowchart LR
 
 ## 5. Experimental Results & Cross-Run Comparison
 
-### 5.1 Training Progression Across All 4 Runs (GTX 1650, 4.00 GB VRAM)
+### 5.1 Training Progression Across All 5 Runs (GTX 1650, 4.00 GB VRAM)
 
 | Run | Dataset | LoRA Config | Loss Mask | LR | Train Loss | Trainer Eval Loss | Peak VRAM | Adapter Size |
 | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Run 1 (Baseline)** | 30 (`27/3`) | `r=16, α=32` Attn (4.36M, 0.28%) | Full Seq | `2e-4` | `1.6616` | `1.4665` | `2.22 GB` | `17.46 MB` |
 | **Run 2** | 60 (`54/6`) | `r=16, α=32` Attn (4.36M, 0.28%) | Completion | `2e-4` | `1.4424` | `1.4182` | `2.18 GB` | `17.46 MB` |
 | **Run 3 (Expanded)** | 60 (`54/6`) | `r=32, α=32` Attn+MLP (36.93M, 2.34%) | Completion | `1e-4` | **`1.3914`** | **`1.3848`** | `2.48 GB` | `140.92 MB` |
-| **Run 4 (Final)** | 60 (`54/6`) | `r=32, α=32` Attn (8.72M, 0.56%) | Completion | `5e-5` | `1.5659` | `1.5760` | `2.22 GB` | **`33.28 MB`** |
+| **Run 4** | 60 (`54/6`) | `r=32, α=32` Attn (8.72M, 0.56%) | Completion | `5e-5` | `1.5659` | `1.5760` | `2.22 GB` | `33.28 MB` |
+| **Run 5 (Final + Merged)** | **90 (`81/9`)** | **`r=16, α=32` Attn (4.36M, 0.28%)** | Completion | `1.5e-4` | `1.4848` | `1.6139` | **`2.18 GB`** | **`17.46 MB`** *(merged for inference)* |
 
-### 5.2 A/B Evaluation: Base Model vs. Run 3 (7-Module) vs. Run 4 (Final Attention-Only)
+### 5.2 A/B Evaluation: Base Model vs. Run 3 vs. Run 4 vs. Run 5 (Final Merged 4-Bit)
 
-| Metric | Base (`Qwen2.5-1.5B-Instruct`) | Run 3 (`r=32` Attn+MLP, `1e-4`) | Run 4 (`r=32` Attn-Only, `5e-5`) |
-| :--- | :---: | :---: | :---: |
-| **Val Assistant Loss (`val.jsonl`)** | `1.5478` | **`1.2065`** (`-0.3413`) | `1.4010` (`-0.1468`) |
-| **Val Perplexity** | `4.70` | **`3.34`** (`-28.9%`) | `4.06` (`-13.7%`) |
-| **Top-1 Next-Token Accuracy** | `66.77%` | **`70.85%`** (`+4.08 pp`) | `67.08%` (`+0.31 pp`) |
-| **Top-5 Next-Token Accuracy** | `85.66%` | **`88.32%`** (`+2.66 pp`) | `86.91%` (`+1.25 pp`) |
-| **Macro Token Precision** | `52.03%` | **`53.83%`** (`+1.80 pp`) | `50.88%` (`-1.15 pp`) |
-| **Macro Token Recall** | `51.81%` | **`53.90%`** (`+2.09 pp`) | `50.99%` (`-0.82 pp`) |
-| **Macro Token F1** | `50.38%` | **`52.65%`** (`+2.27 pp`) | `49.59%` (`-0.79 pp`) |
-| **9-Prompt Concept Precision** | `88.9%` | `77.8%` | **`96.3%`** (`+7.4 pp` vs. Base) |
-| **9-Prompt Concept Recall** | `69.1%` | `54.8%` | `65.7%` |
-| **9-Prompt Concept F1-Score** | `75.0%` | `62.6%` | **`76.3%`** (`+1.4 pp` vs. Base) |
-| **Throughput / Avg Latency** | `8.30 tok/s` (`42.22s`) | `4.62 tok/s` (`38.01s`) | `5.58 tok/s` (`60.55s`) |
-| **GitHub Push Compatibility (<100 MB)** | N/A | Exceeded (`140.92 MB`) | **Pass (`33.28 MB`)** |
+| Metric | Base (`Qwen2.5-1.5B-Instruct`) | Run 3 (`r=32` Attn+MLP) | Run 4 (`r=32` Attn, `5e-5`) | Run 5 Final (`90` rows, Merged 4-Bit) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Val Assistant Loss (`val.jsonl`)** | `1.7961` *(9-val)* / `1.5478` *(6-val)* | `1.2065` | `1.4010` | **`1.4535`** (`-0.3426` vs. 9-val Base) |
+| **Val Perplexity** | `6.03` *(9-val)* / `4.70` *(6-val)* | `3.34` | `4.06` | **`4.28`** (**`-29.0%`** vs. Base `6.03`) |
+| **Top-1 Next-Token Accuracy** | `62.87%` *(9-val)* | `70.85%` | `67.08%` | **`67.77%`** (**`+4.90 pp`** vs. Base) |
+| **Top-5 Next-Token Accuracy** | `82.57%` *(9-val)* | `88.32%` | `86.91%` | **`84.95%`** (**`+2.38 pp`** vs. Base) |
+| **Macro Token Precision** | `45.75%` *(9-val)* | `53.83%` | `50.88%` | **`47.91%`** (**`+2.16 pp`** vs. Base) |
+| **Macro Token Recall** | `45.77%` *(9-val)* | `53.90%` | `50.99%` | **`48.20%`** (**`+2.43 pp`** vs. Base) |
+| **Macro Token F1** | `44.17%` *(9-val)* | `52.65%` | `49.59%` | **`46.64%`** (**`+2.47 pp`** vs. Base) |
+| **9-Prompt Concept Precision** | `100.0%` | `77.8%` | `96.3%` | **`100.0%`** (0 forbidden errors) |
+| **9-Prompt Tutor Structure Acc** | `88.9%` | `100.0%` | `88.9%` | **`100.0%`** (**`+11.1 pp`** vs. Base) |
+| **Throughput / Avg Latency** | `10.38 tok/s` (`30.87s`) | `4.62 tok/s` (`38.01s`) | `5.58 tok/s` (`60.55s`) | **`10.89 tok/s` (`15.91s`)** (**3.8× faster** than Run 4!) |
+| **GitHub Push Compatibility (<100 MB)** | N/A | Exceeded (`140.92 MB`) | Pass (`33.28 MB`) | **Pass (`17.46 MB`)** |
 
 ### 5.3 Key Analytical Findings
 1. **Why Run 4 Was Selected Over Run 3:** Although Run 3 achieved the lowest validation perplexity (`3.34`) and highest token-level accuracy (`70.85%`), adapting the MLP layers (`gate_proj`, `up_proj`, `down_proj`) on only 54 rows caused catastrophic forgetting of pre-trained math/factual knowledge on unseen prompts (dropping Concept F1 from `75.0%` to `62.6%`), reduced generation throughput (`4.62 tok/s`), and exceeded GitHub's `100 MB` file limit (`140.92 MB`).

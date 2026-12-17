@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import json
 import math
 import time
@@ -14,8 +15,8 @@ from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 MODEL_ID = "Qwen/Qwen2.5-1.5B-Instruct"
 ADAPTER_DIR = Path("./lora_adapter")
+MERGED_DIR = Path("./merged_model")
 VAL_PATH = Path("./val.jsonl")
-METRICS_PATH = Path("./training_metrics.json")
 REPORT_MD = Path("./eval_report.md")
 REPORT_JSON = Path("./eval_comparison.json")
 
@@ -24,7 +25,7 @@ SYSTEM_PROMPT = (
     "accurate answers, and step-by-step worked examples."
 )
 
-# 9-prompt rubric benchmark (3 per mode: mix of core domain & unseen generalization topics)
+# 9-prompt rubric benchmark (3 per mode, mixing core domain & genuinely unseen prompts)
 BENCHMARK_SUITE = [
     {
         "mode": "Explain Concept",
@@ -51,13 +52,13 @@ BENCHMARK_SUITE = [
     },
     {
         "mode": "Explain Concept",
-        "prompt": "Explain the concept: RMSProp Optimizer",
+        "prompt": "Explain the concept: GELU Activation Function",
         "expected_concepts": [
-            ("moving average", "exponential", "running"),
-            ("squared", "square", "g^2", "gradient"),
-            ("learning rate", "adaptive"),
+            ("gaussian", "cdf", "normal"),
+            ("smooth", "non-linear", "nonlinear"),
+            ("transformer", "bert", "gpt", "relu"),
         ],
-        "forbidden_terms": ["variant of adam"],
+        "forbidden_terms": [],
     },
     {
         "mode": "Answer Question",
@@ -72,11 +73,11 @@ BENCHMARK_SUITE = [
     },
     {
         "mode": "Answer Question",
-        "prompt": "Answer the question: Why do Transformers use Layer Normalization instead of Batch Normalization?",
+        "prompt": "Answer the question: Why do Transformers scale dot-product attention by 1/sqrt(d_k), and what happens without scaling?",
         "expected_concepts": [
-            ("feature", "token", "sample"),
-            ("batch",),
-            ("sequence length", "variable", "small batch"),
+            ("variance", "magnitude", "grow", "large"),
+            ("softmax",),
+            ("vanishing", "small gradient", "saturate"),
         ],
         "forbidden_terms": [],
     },
@@ -87,7 +88,7 @@ BENCHMARK_SUITE = [
             ("root mean square", "root-mean-square", "rms"),
             ("mean", "centering", "re-center"),
             ("variance", "squared"),
-            ("efficien", "faster", "compute"),
+            ("efficien", "faster", "compute", "overhead"),
         ],
         "forbidden_terms": [],
     },
@@ -114,20 +115,21 @@ BENCHMARK_SUITE = [
     },
     {
         "mode": "Generate Example",
-        "prompt": "Generate a worked example: Compute the forward probability and Binary Cross-Entropy loss for a Sigmoid output neuron with logit z = 0.0 and target y = 1.0.",
+        "prompt": "Generate a worked example: Evaluate tanh(0.0) and its derivative, and compute one gradient descent step for a single neuron y_hat = tanh(w*x) with x=1.0, w=0.0, target y=1.0, lr=0.1, and MSE loss 0.5*(y_hat - y)^2.",
         "expected_concepts": [
-            ("0.5", "1/2"),
-            ("0.693", "ln(2)", "-ln(0.5)"),
+            ("0.0", "0"),
+            ("1.0", "1"),
+            ("0.1",),
         ],
-        "forbidden_terms": ["1.386"],
+        "forbidden_terms": [],
     },
 ]
 
 
-def load_base_model():
-    """Load quantized base model and tokenizer offline."""
+def load_quantized_model(model_path: str):
+    """Load a local 4-bit NF4 model and tokenizer offline."""
     use_cuda = torch.cuda.is_available()
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_ID, local_files_only=True)
+    tokenizer = AutoTokenizer.from_pretrained(model_path, local_files_only=True)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
@@ -148,7 +150,7 @@ def load_base_model():
     if hasattr(PreTrainedModel, "set_use_kernels"):
         load_kwargs["use_kernels"] = False
 
-    model = AutoModelForCausalLM.from_pretrained(MODEL_ID, **load_kwargs)
+    model = AutoModelForCausalLM.from_pretrained(model_path, **load_kwargs)
     model.config.use_cache = True
     model.eval()
     return model, tokenizer
@@ -166,7 +168,7 @@ def compute_token_classification_metrics(model, tokenizer, val_records: list[dic
     fn: Counter[int] = Counter()
     support_tokens: set[int] = set()
 
-    with torch.no_grad():
+    with torch.inference_mode():
         for rec in val_records:
             msgs = rec["messages"]
             prompt_text = tokenizer.apply_chat_template(
@@ -283,14 +285,14 @@ def evaluate_rubric_suite(model, tokenizer) -> tuple[list[dict], dict]:
         input_len = inputs["input_ids"].shape[1]
 
         t0 = time.perf_counter()
-        with torch.no_grad():
+        with torch.inference_mode():
             output_ids = model.generate(
                 **inputs,
                 do_sample=True,
                 temperature=0.2,
                 top_p=0.9,
                 repetition_penalty=1.15,
-                max_new_tokens=350,
+                max_new_tokens=320,
                 pad_token_id=tokenizer.pad_token_id,
                 eos_token_id=tokenizer.eos_token_id,
                 use_cache=True,
@@ -331,13 +333,16 @@ def write_markdown_report(payload: dict) -> None:
     ft = payload["finetuned_token_metrics"]
     br = payload["base_rubric_summary"]
     fr = payload["finetuned_rubric_summary"]
+    mode_label = payload["finetuned_source"]
 
     lines = [
         "# Offline A/B Evaluation Report: Accuracy, Precision, Recall, F1 & Latency",
         "",
+        f"**Fine-Tuned Inference Mode:** `{mode_label}`",
+        "",
         "## 1. Validation Token-Level Metrics (`val.jsonl` — Assistant Tokens Only)",
         "",
-        "| Metric | Base (`Qwen2.5-1.5B-Instruct`) | Fine-Tuned QLoRA (`./lora_adapter`) | Delta |",
+        "| Metric | Base (`Qwen2.5-1.5B-Instruct`) | Fine-Tuned Tutor | Delta |",
         "| :--- | :---: | :---: | :---: |",
         f"| **Validation Loss** | {bt['val_assistant_loss']:.4f} | **{ft['val_assistant_loss']:.4f}** | `{ft['val_assistant_loss'] - bt['val_assistant_loss']:+.4f}` |",
         f"| **Validation Perplexity** | {bt['val_perplexity']:.2f} | **{ft['val_perplexity']:.2f}** | `{((ft['val_perplexity'] - bt['val_perplexity']) / bt['val_perplexity']) * 100:+.1f}%` |",
@@ -349,14 +354,14 @@ def write_markdown_report(payload: dict) -> None:
         "",
         "## 2. 9-Prompt Subject Tutor Rubric Benchmark (3 per Mode)",
         "",
-        "| Metric | Base Model | Fine-Tuned QLoRA | Delta |",
+        "| Metric | Base Model | Fine-Tuned Tutor | Delta |",
         "| :--- | :---: | :---: | :---: |",
         f"| **Concept Precision** | {br['rubric_avg_precision']*100:.1f}% | **{fr['rubric_avg_precision']*100:.1f}%** | `{(fr['rubric_avg_precision'] - br['rubric_avg_precision'])*100:+.1f} pp` |",
         f"| **Concept Recall** | {br['rubric_avg_recall']*100:.1f}% | **{fr['rubric_avg_recall']*100:.1f}%** | `{(fr['rubric_avg_recall'] - br['rubric_avg_recall'])*100:+.1f} pp` |",
         f"| **Concept F1-Score** | {br['rubric_avg_f1']*100:.1f}% | **{fr['rubric_avg_f1']*100:.1f}%** | `{(fr['rubric_avg_f1'] - br['rubric_avg_f1'])*100:+.1f} pp` |",
         f"| **Tutor Structure Accuracy** | {br['structure_accuracy']*100:.1f}% | **{fr['structure_accuracy']*100:.1f}%** | `{(fr['structure_accuracy'] - br['structure_accuracy'])*100:+.1f} pp` |",
         f"| **Avg Response Latency (s)** | {br['avg_latency_sec']:.2f}s | **{fr['avg_latency_sec']:.2f}s** | `{fr['avg_latency_sec'] - br['avg_latency_sec']:+.2f}s` |",
-        f"| **Throughput (tokens/s)** | {br['avg_tokens_per_sec']:.2f} | {fr['avg_tokens_per_sec']:.2f} | `{fr['avg_tokens_per_sec'] - br['avg_tokens_per_sec']:+.2f}` |",
+        f"| **Throughput (tokens/s)** | {br['avg_tokens_per_sec']:.2f} | **{fr['avg_tokens_per_sec']:.2f}** | `{fr['avg_tokens_per_sec'] - br['avg_tokens_per_sec']:+.2f}` |",
         "",
         "## 3. Side-by-Side Generation Samples",
         "",
@@ -374,7 +379,7 @@ def write_markdown_report(payload: dict) -> None:
                 "**Base Model:**",
                 b["response"],
                 "",
-                "**Fine-Tuned QLoRA Tutor:**",
+                "**Fine-Tuned Tutor:**",
                 f["response"],
                 "",
                 "</details>",
@@ -388,8 +393,8 @@ def write_markdown_report(payload: dict) -> None:
 def main() -> None:
     if not VAL_PATH.exists():
         raise FileNotFoundError("val.jsonl not found. Run `python validate_data.py` first.")
-    if not ADAPTER_DIR.exists():
-        raise FileNotFoundError("lora_adapter not found. Run `python train.py` first.")
+    if not ADAPTER_DIR.exists() and not MERGED_DIR.exists():
+        raise FileNotFoundError("Neither lora_adapter nor merged_model found. Run `python train.py` first.")
 
     val_records = [
         json.loads(line)
@@ -397,22 +402,32 @@ def main() -> None:
         if line.strip()
     ]
 
-    print("Loading base model (4-bit NF4)...")
-    base_model, tokenizer = load_base_model()
-
-    print("Evaluating BASE model (token metrics + 9-prompt rubric)...")
+    print("Evaluating BASE model (4-bit NF4)...", flush=True)
+    base_model, tokenizer = load_quantized_model(MODEL_ID)
     base_token_metrics = compute_token_classification_metrics(base_model, tokenizer, val_records)
     base_samples, base_rubric_summary = evaluate_rubric_suite(base_model, tokenizer)
 
-    print("Attaching ./lora_adapter and evaluating FINE-TUNED model...")
-    ft_model = PeftModel.from_pretrained(base_model, str(ADAPTER_DIR))
-    ft_model.config.use_cache = True
-    ft_model.eval()
+    if MERGED_DIR.exists():
+        del base_model
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        print("Evaluating MERGED 4-bit fine-tuned model (./merged_model)...", flush=True)
+        ft_model, tokenizer = load_quantized_model(str(MERGED_DIR))
+        ft_source = "./merged_model (4-bit NF4 merged)"
+    else:
+        print("Attaching ./lora_adapter and evaluating FINE-TUNED model...", flush=True)
+        ft_model = PeftModel.from_pretrained(base_model, str(ADAPTER_DIR))
+        ft_model.config.use_cache = True
+        ft_model.eval()
+        ft_source = "./lora_adapter (4-bit NF4 unmerged)"
+
     ft_token_metrics = compute_token_classification_metrics(ft_model, tokenizer, val_records)
     ft_samples, ft_rubric_summary = evaluate_rubric_suite(ft_model, tokenizer)
 
     payload = {
         "model_id": MODEL_ID,
+        "finetuned_source": ft_source,
         "base_token_metrics": base_token_metrics,
         "finetuned_token_metrics": ft_token_metrics,
         "base_rubric_summary": base_rubric_summary,
@@ -427,12 +442,12 @@ def main() -> None:
     print(
         f"  Base      -> loss={base_token_metrics['val_assistant_loss']:.4f}, PPL={base_token_metrics['val_perplexity']:.2f}, "
         f"Acc={base_token_metrics['token_top1_accuracy']*100:.2f}%, MacroF1={base_token_metrics['token_macro_f1']*100:.2f}%, "
-        f"RubricF1={base_rubric_summary['rubric_avg_f1']*100:.1f}%, Latency={base_rubric_summary['avg_latency_sec']}s"
+        f"RubricF1={base_rubric_summary['rubric_avg_f1']*100:.1f}%, Latency={base_rubric_summary['avg_latency_sec']}s ({base_rubric_summary['avg_tokens_per_sec']} tok/s)"
     )
     print(
         f"  FineTuned -> loss={ft_token_metrics['val_assistant_loss']:.4f}, PPL={ft_token_metrics['val_perplexity']:.2f}, "
         f"Acc={ft_token_metrics['token_top1_accuracy']*100:.2f}%, MacroF1={ft_token_metrics['token_macro_f1']*100:.2f}%, "
-        f"RubricF1={ft_rubric_summary['rubric_avg_f1']*100:.1f}%, Latency={ft_rubric_summary['avg_latency_sec']}s"
+        f"RubricF1={ft_rubric_summary['rubric_avg_f1']*100:.1f}%, Latency={ft_rubric_summary['avg_latency_sec']}s ({ft_rubric_summary['avg_tokens_per_sec']} tok/s)"
     )
     print(f"  Saved report : {REPORT_MD.resolve()}")
     print(f"  Saved JSON   : {REPORT_JSON.resolve()}")

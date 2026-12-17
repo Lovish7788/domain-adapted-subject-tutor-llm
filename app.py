@@ -1,10 +1,11 @@
-"""Interactive 3-mode offline Gradio demo for the Subject Tutor QLoRA adapter."""
+"""Interactive 3-mode offline Gradio demo with merged 4-bit fast path & streaming."""
 
 from __future__ import annotations
 
 import argparse
 import os
 from pathlib import Path
+from threading import Thread
 
 os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
 for _no_proxy_var in ("NO_PROXY", "no_proxy"):
@@ -18,10 +19,17 @@ for _no_proxy_var in ("NO_PROXY", "no_proxy"):
 import gradio as gr
 import torch
 from peft import PeftModel
-from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig, PreTrainedModel
+from transformers import (
+    AutoModelForCausalLM,
+    AutoTokenizer,
+    BitsAndBytesConfig,
+    PreTrainedModel,
+    TextIteratorStreamer,
+)
 
 MODEL_ID = "Qwen/Qwen2.5-1.5B-Instruct"
 ADAPTER_DIR = Path("./lora_adapter")
+MERGED_DIR = Path("./merged_model")
 
 SYSTEM_PROMPT = (
     "You are an expert subject tutor. Provide clear, structured explanations, "
@@ -38,19 +46,14 @@ EXAMPLES = [
     ["Explain Concept", "Backpropagation"],
     ["Explain Concept", "Self-Attention Mechanism"],
     ["Answer Question", "Why do deep neural networks suffer from vanishing gradients, and how do ReLU and residual connections help?"],
-    ["Answer Question", "What is the difference between L1 and L2 regularization in terms of geometry and sparsity?"],
+    ["Answer Question", "What is the difference between L1 and L2 regularization in terms of geometry, sparsity, and optimization?"],
     ["Generate Example", "Perform one forward and backward pass for a single linear neuron with Mean Squared Error (MSE) loss."],
     ["Generate Example", "Compute the Softmax probabilities and Cross-Entropy loss for logits [2.0, 1.0, 0.1] when class 0 is true."],
 ]
 
 
 def load_tutor_model():
-    """Load base model (4-bit NF4 on CUDA, FP32 fallback on CPU) and attach LoRA adapter."""
-    if not ADAPTER_DIR.exists():
-        raise FileNotFoundError(
-            f"LoRA adapter directory not found at {ADAPTER_DIR.resolve()}. Run `python train.py` first."
-        )
-
+    """Load merged 4-bit model for fastest inference, or fall back to base + LoRA adapter."""
     use_cuda = torch.cuda.is_available()
     load_kwargs: dict = {
         "device_map": {"": 0} if use_cuda else "auto",
@@ -68,19 +71,32 @@ def load_tutor_model():
     if hasattr(PreTrainedModel, "set_use_kernels"):
         load_kwargs["use_kernels"] = False
 
+    if MERGED_DIR.exists():
+        print(f"Loading merged 4-bit model from {MERGED_DIR}...")
+        tokenizer = AutoTokenizer.from_pretrained(str(MERGED_DIR), local_files_only=True)
+        if tokenizer.pad_token is None:
+            tokenizer.pad_token = tokenizer.eos_token
+        model = AutoModelForCausalLM.from_pretrained(
+            str(MERGED_DIR), local_files_only=True, **load_kwargs
+        )
+        model.config.use_cache = True
+        model.eval()
+        return model, tokenizer
+
+    if not ADAPTER_DIR.exists():
+        raise FileNotFoundError(
+            f"Neither {MERGED_DIR.resolve()} nor {ADAPTER_DIR.resolve()} found. Run `python train.py` first."
+        )
+
+    print("Loading base model + LoRA adapter...")
     try:
         tokenizer = AutoTokenizer.from_pretrained(MODEL_ID, local_files_only=True)
         base_model = AutoModelForCausalLM.from_pretrained(
-            MODEL_ID,
-            local_files_only=True,
-            **load_kwargs,
+            MODEL_ID, local_files_only=True, **load_kwargs
         )
     except OSError:
         tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
-        base_model = AutoModelForCausalLM.from_pretrained(
-            MODEL_ID,
-            **load_kwargs,
-        )
+        base_model = AutoModelForCausalLM.from_pretrained(MODEL_ID, **load_kwargs)
 
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -91,7 +107,6 @@ def load_tutor_model():
     return model, tokenizer
 
 
-print("Loading base model + LoRA adapter...")
 MODEL, TOKENIZER = load_tutor_model()
 print("Tutor model ready.")
 
@@ -108,12 +123,13 @@ def build_user_prompt(task_mode: str, user_input: str) -> str:
 def generate_tutor_response(
     task_mode: str,
     topic_or_question: str,
-    max_new_tokens: int = 450,
+    max_new_tokens: int = 320,
     temperature: float = 0.2,
-) -> str:
-    """Format the chat prompt and generate an academic tutor response."""
+):
+    """Stream an academic tutor response live token-by-token."""
     if not topic_or_question or not topic_or_question.strip():
-        return "Please enter a Computer Science / Neural Networks topic or question."
+        yield "Please enter a Computer Science / Neural Networks topic or question."
+        return
 
     user_prompt = build_user_prompt(task_mode, topic_or_question)
     messages = [
@@ -127,9 +143,13 @@ def generate_tutor_response(
         add_generation_prompt=True,
     )
     inputs = TOKENIZER(formatted_prompt, return_tensors="pt").to(MODEL.device)
-    input_len = inputs["input_ids"].shape[1]
 
+    streamer = TextIteratorStreamer(
+        TOKENIZER, skip_prompt=True, skip_special_tokens=True
+    )
     gen_kwargs: dict = {
+        **inputs,
+        "streamer": streamer,
         "repetition_penalty": 1.15,
         "max_new_tokens": int(max_new_tokens),
         "pad_token_id": TOKENIZER.pad_token_id,
@@ -144,20 +164,30 @@ def generate_tutor_response(
     else:
         gen_kwargs["do_sample"] = False
 
-    with torch.no_grad():
-        output_ids = MODEL.generate(**inputs, **gen_kwargs)
+    def _run_generate():
+        with torch.inference_mode():
+            MODEL.generate(**gen_kwargs)
 
-    generated_tokens = output_ids[0][input_len:]
-    return TOKENIZER.decode(generated_tokens, skip_special_tokens=True).strip()
+    worker = Thread(target=_run_generate, daemon=True)
+    worker.start()
+
+    accumulated = ""
+    for chunk in streamer:
+        accumulated += chunk
+        yield accumulated
+
+    worker.join(timeout=1.0)
+    if not accumulated.strip():
+        yield "No response generated."
 
 
 def create_demo() -> gr.Blocks:
-    """Create the 3-mode Gradio Blocks application."""
+    """Create the 3-mode streaming Gradio Blocks application."""
     with gr.Blocks(title="Domain-Adapted Subject Tutor LLM") as demo:
         gr.Markdown(
             "# Domain-Adapted Subject Tutor LLM\n"
             "Local offline **Qwen2.5-1.5B-Instruct** fine-tuned with **4-bit NF4 QLoRA** "
-            "on Computer Science & Neural Networks fundamentals."
+            "on Computer Science & Neural Networks fundamentals (with live streaming)."
         )
 
         with gr.Row():
@@ -176,7 +206,7 @@ def create_demo() -> gr.Blocks:
                     max_tokens_slider = gr.Slider(
                         minimum=150,
                         maximum=800,
-                        value=450,
+                        value=320,
                         step=50,
                         label="Max New Tokens",
                     )

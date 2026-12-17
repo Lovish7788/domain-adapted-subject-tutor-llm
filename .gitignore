@@ -8,6 +8,7 @@ __pycache__/
 # Hugging Face / model / training outputs
 outputs/
 checkpoints/
+merged_model/
 results/
 logs/
 *.log
