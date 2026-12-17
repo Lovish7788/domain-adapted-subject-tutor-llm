@@ -32,11 +32,13 @@ See [PROJECT_REPORT.md](PROJECT_REPORT.md) for the complete architecture, experi
 | **Macro Token Precision / Recall / F1** | `45.75%` / `45.77%` / `44.17%` | **`47.91%` / `48.20%` / `46.64%`** | **`+2.16 / +2.43 / +2.47 pp`** |
 | **9-Prompt Concept Precision** | `100.0%` | **`100.0%`** | `0` forbidden errors |
 | **9-Prompt Tutor Structure Accuracy** | `88.9%` | **`100.0%`** | **`+11.1 pp`** |
-| **Avg Response Latency / Speed** | `30.87s` (`10.38 tok/s`) | **`15.91s` (`10.89 tok/s`)** | **`-14.96s` (~2× faster than Base!)** |
+| **Avg Response Latency / Speed** | `32.27s` (`10.07 tok/s`) | **`17.06s` (`11.22 tok/s`)** | **`-15.21s` (~2× faster than Base!)** |
 
 ![Training and Validation Loss Curve](loss_curve.png)
 
-See [eval_report.md](eval_report.md) for full side-by-side held-out generations across all 3 modes and [PROJECT_REPORT.md](PROJECT_REPORT.md) for the complete 5-run ablation study.
+![Multi-Model Evaluation Comparison](comparison_charts.png)
+
+See [eval_report.md](eval_report.md) for full side-by-side held-out generations across all 3 modes, [PROJECT_REPORT.md](PROJECT_REPORT.md) for the complete 5-run ablation study, and [Subject_Tutor_LLM_Project_Report.pdf](Subject_Tutor_LLM_Project_Report.pdf) for the formatted PDF report.
 
 ---
 
@@ -51,11 +53,16 @@ See [eval_report.md](eval_report.md) for full side-by-side held-out generations 
 ├── train.py                # 4-bit QLoRA training + loss/accuracy plotting
 ├── merge_model.py          # Merges ./lora_adapter into ./merged_model for fast 4-bit inference
 ├── evaluate.py             # Offline A/B benchmark (Accuracy, Precision, Recall, F1, PPL, Latency)
+├── make_charts.py          # Generates comparative evaluation & progression PNG charts
+├── generate_pdf.py         # Builds Subject_Tutor_LLM_Project_Report.pdf
 ├── eval_report.md          # Side-by-side evaluation report
 ├── eval_comparison.json    # Structured evaluation metrics & outputs
 ├── training_metrics.json   # Per-epoch training & validation telemetry
 ├── loss_curve.png          # 2-panel loss & token accuracy plot
+├── comparison_charts.png   # 4-panel multi-model evaluation & speed comparison
+├── training_progression_chart.png # Cross-run loss, VRAM & adapter size chart
 ├── PROJECT_REPORT.md       # Detailed engineering & experimental report
+├── Subject_Tutor_LLM_Project_Report.pdf # Full printable technical project PDF report
 ├── app.py                  # Offline 3-mode streaming Gradio web UI + KaTeX math
 ├── requirements.txt        # Python package dependencies
 └── lora_adapter/           # Trained LoRA weights (17.46 MB) + tokenizer

@@ -12,7 +12,7 @@ This project implements a **100% offline, domain-adapted academic tutor LLM** bu
 2. **Answer Question** — Direct theoretical and comparative analysis.
 3. **Generate Example** — Step-by-step numerical derivations and runnable PyTorch snippets.
 
-Across five experimental iterations, we systematically tuned dataset scale (30 → 60 → 90 rows), loss masking (full-sequence → completion-only), LoRA capacity (`r=16` attention → `r=32` 7-module → `r=32` attention-only → `r=16, α=32` attention-only), learning rate (`2e-4` → `1e-4` → `5e-5` → `1.5e-4`), and inference architecture (unmerged `PeftModel` → merged 4-bit model + live token streaming). Our final Run 5 model (`./lora_adapter` `17.46 MB`, merged into `./merged_model` for zero-overhead 4-bit NF4 inference) achieved **100.0% Concept Precision**, **100.0% Tutor Structure Accuracy**, **67.77% Top-1 Next-Token Accuracy** (`+4.90 pp` over Base), **-29.0% validation perplexity** (`6.03 → 4.28`), and **`15.91s` average response latency (`10.89 tok/s`)**—nearly **2× faster than Base** and **3.8× faster than Run 4**—served with live token streaming in Gradio.
+Across five experimental iterations, we systematically tuned dataset scale (30 → 60 → 90 rows), loss masking (full-sequence → completion-only), LoRA capacity (`r=16` attention → `r=32` 7-module → `r=32` attention-only → `r=16, α=32` attention-only), learning rate (`2e-4` → `1e-4` → `5e-5` → `1.5e-4`), and inference architecture (unmerged `PeftModel` → merged 4-bit model + live token streaming). Our final Run 5 model (`./lora_adapter` `17.46 MB`, merged into `./merged_model` for zero-overhead 4-bit NF4 inference) achieved **100.0% Concept Precision**, **100.0% Tutor Structure Accuracy**, **67.77% Top-1 Next-Token Accuracy** (`+4.90 pp` over Base), **-29.0% validation perplexity** (`6.03 → 4.28`), and **`17.06s` average response latency (`11.22 tok/s`)**—nearly **2× faster than Base** and **3.5× faster than Run 4**—served with live token streaming in Gradio.
 
 ---
 
@@ -119,7 +119,7 @@ flowchart LR
 | **Macro Token F1** | `44.17%` *(9-val)* | `52.65%` | `49.59%` | **`46.64%`** (**`+2.47 pp`** vs. Base) |
 | **9-Prompt Concept Precision** | `100.0%` | `77.8%` | `96.3%` | **`100.0%`** (0 forbidden errors) |
 | **9-Prompt Tutor Structure Acc** | `88.9%` | `100.0%` | `88.9%` | **`100.0%`** (**`+11.1 pp`** vs. Base) |
-| **Throughput / Avg Latency** | `10.38 tok/s` (`30.87s`) | `4.62 tok/s` (`38.01s`) | `5.58 tok/s` (`60.55s`) | **`10.89 tok/s` (`15.91s`)** (**3.8× faster** than Run 4!) |
+| **Throughput / Avg Latency** | `10.07 tok/s` (`32.27s`) | `4.62 tok/s` (`38.01s`) | `5.58 tok/s` (`60.55s`) | **`11.22 tok/s` (`17.06s`)** (**3.5× faster** than Run 4!) |
 | **GitHub Push Compatibility (<100 MB)** | N/A | Exceeded (`140.92 MB`) | Pass (`33.28 MB`) | **Pass (`17.46 MB`)** |
 
 ### 5.3 Key Analytical Findings

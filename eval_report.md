@@ -19,419 +19,429 @@
 | Metric | Base Model | Fine-Tuned Tutor | Delta |
 | :--- | :---: | :---: | :---: |
 | **Concept Precision** | 100.0% | **100.0%** | `+0.0 pp` |
-| **Concept Recall** | 70.9% | **64.8%** | `-6.1 pp` |
-| **Concept F1-Score** | 80.7% | **74.7%** | `-6.0 pp` |
+| **Concept Recall** | 73.2% | **57.6%** | `-15.6 pp` |
+| **Concept F1-Score** | 83.0% | **69.0%** | `-14.0 pp` |
 | **Tutor Structure Accuracy** | 88.9% | **100.0%** | `+11.1 pp` |
-| **Avg Response Latency (s)** | 30.87s | **15.91s** | `-14.96s` |
-| **Throughput (tokens/s)** | 10.38 | **10.89** | `+0.51` |
+| **Avg Response Latency (s)** | 32.27s | **17.06s** | `-15.21s` |
+| **Throughput (tokens/s)** | 10.07 | **11.22** | `+1.15` |
 
 ## 3. Side-by-Side Generation Samples
 
 ### [Explain Concept] `Explain the concept: Artificial Neuron (Perceptron)`
-- **Base:** P=1.00, R=1.00, F1=1.00, 29.7s (320 tok)
-- **Fine-Tuned:** P=1.00, R=1.00, F1=1.00, 7.46s (82 tok)
+- **Base:** P=1.00, R=1.00, F1=1.00, 45.01s (320 tok)
+- **Fine-Tuned:** P=1.00, R=1.00, F1=1.00, 9.57s (108 tok)
 
 <details><summary>Compare Full Responses</summary>
 
 **Base Model:**
-An artificial neuron or perceptron is a fundamental building block in neural networks used for processing information. It's designed to mimic the behavior of biological neurons by performing linear combinations on inputs followed by applying an activation function.
+The artificial neuron or perceptron is a fundamental building block in neural networks that processes information by performing linear combinations of inputs followed by applying an activation function to produce an output. This simple yet powerful model forms the basis for more complex neural network architectures.
 
-### Basic Concept
+### Conceptual Overview
 
-1. **Input Layer**: The input layer receives data as vectors.
-2. **Weighted Sum**: Each input vector has associated weights that determine its contribution to the output. These weights represent how strongly each feature influences the decision-making process.
-3. **Bias Term**: A bias term adds a constant value to the weighted sum before passing it through the activation function.
-4. **Activation Function**: This non-linear transformation converts the weighted sum into either 0 or 1 based on some threshold. Common choices include the Sigmoid, Hyperbolic Tangent (tanh), Rectified Linear Unit (ReLU), etc., which help in creating different types of decisions like binary classification.
+1. **Input Layer**: The input layer receives data from various sources.
+2. **Weighted Sum**: Each input value is multiplied by a corresponding weight. These weights represent how important each feature is relative to the target variable.
+3. **Bias Term**: A bias term adds a constant offset to the weighted sum before passing it through the activation function.
+4. **Activation Function**: The final result is passed through an activation function like the Sigmoid, ReLU, or Tanh functions which introduce non-linearity into the computation.
+5. **Output Layer**: The output can be used as-is if no further processing is needed, or it can feed back into other neurons within the same layer or even different layers depending on the architecture.
 
 ### Mathematical Representation
 
-Let \( x_1, x_2, ..., x_n \) be the n-dimensional input vector with corresponding weight coefficients \( w_1, w_2, ..., w_m \). Let \( b \) be the bias term. Then, the net input (or pre-activation) can be represented as:
+Let's denote:
+- \( x_i \): Input features at time \( i \)
+- \( w_i \): Weight associated with input feature \( x_i \)
+- \( b \): Bias term
+- \( y = f(\sum_{i=1}^n w_i x_i + b) \)
 
-\[ z = \sum_{i=1}^{m} w_i x_i + b \]
+Here, \( n \) represents the number of input features, \( f \) is typically the sigmoid function:
 
-The activation function typically applied here could be the sigmoid function defined as:
+\[ f(x) = \frac{1}{1+e^{-x}} \]
 
-\[ h(z) = \frac{1}{1 + e^{-z}} \]
-
-This function maps any real-valued number to values between 0 and 1
+This function maps any real-valued input
 
 **Fine-Tuned Tutor:**
-### Concept of Perceptrons
+### Perceptrons
 
-**Definition:** A single-layer neural network with a linear activation function.
+**Definition:** A single-layer neural network with one neuron.
 
-**Components:**
-- **Input Layer:** $n$ neurons.
-- **Bias Term ($\beta_0$):** Adds bias to input layer.
-- **Output Layer:** Single neuron or sigmoid output for classification/regression tasks.
+**Equation:** $y = \sigma(\sum_{i=1}^n w_i x_i + b)$ where $\sigma$ is a non-linear activation function like sigmoid or tanh.
 
-**Activation Function:** Linear $\sigma(x)=x$.
+**Training:** Adjust weights to minimize error via gradient descent.
+- **Bias ($b$):** Shifts decision boundary without changing slope.
+- **Learning Rate ($\alpha$):** Controls how much we update each weight per iteration.
 
 </details>
 
 ### [Explain Concept] `Explain the concept: Self-Attention Mechanism`
-- **Base:** P=1.00, R=0.80, F1=0.89, 30.33s (320 tok)
-- **Fine-Tuned:** P=1.00, R=1.00, F1=1.00, 20.87s (215 tok)
+- **Base:** P=1.00, R=1.00, F1=1.00, 30.7s (320 tok)
+- **Fine-Tuned:** P=1.00, R=0.60, F1=0.75, 15.96s (183 tok)
 
 <details><summary>Compare Full Responses</summary>
 
 **Base Model:**
-The self-attention mechanism is a key component in transformer-based models for natural language processing (NLP) tasks such as machine translation, question answering, and text summarization. It allows these models to capture long-range dependencies between elements within sequences of data.
+The self-attention mechanism is a key component in neural network architectures that enable models to focus on different parts of their input data during processing. This technique allows for more efficient information retrieval by enabling each part of the input to influence other parts based on its similarity or relevance.
 
-### Conceptual Understanding
+### How It Works
 
-In traditional neural network architectures like recurrent neural networks (RNNs), each element in a sequence depends on all previous elements. This can lead to poor performance when dealing with longer sequences because information from distant parts of the input may not be relevant or useful.
+1. **Input Representation**: The first step involves representing your input as a matrix (often called `Q`, `K`, and `V`), where:
+   - \( Q \) represents queries,
+   - \( K \) represents keys,
+   - \( V \) represents values.
 
-Self-attention addresses this issue by allowing different positions in a sequence to attend to other positions based on their relative importance. The attention weights determine how much influence each position has over others during computation.
+2. **Similarity Calculation**:
+   Each query vector \( q_i \) can be compared with all key vectors using dot products. These comparisons help determine how strongly one element influences another.
+   
+3. **Normalization**:
+   To avoid over-reliance on elements closer together in the sequence, normalization steps like softmax are applied to these scores. This ensures that high similarities have higher weights while low similarities get lower weights.
 
-### How it Works
+4. **Weighted Summation**:
+   After normalizing, you multiply each normalized score by the corresponding value from the same position in the value vector (`v_j`). Then sum up these weighted sums across all positions:
 
-1. **Input Representation**: Each token in the sequence is represented as a vector.
-2. **Dot Product Attention**:
-   - For each pair of vectors \( \mathbf{v}_i \) and \( \mathbf{v}_j \), compute the dot product \( \text{dot}( \mathbf{v}_i , \mathbf{v}_j ) = \sum_{k} v_i[k] v_j[k] \).
-   - Normalize both vectors so that they have unit length before computing the dot product.
-3. **Scaling**: Divide the result by the number of dimensions to avoid numerical issues.
-4. **Summation Over All Vectors**: Sum up the normalized dot products across all possible pairs of vectors.
-5. **Normalization**: Scale the sum back down using some function (e
+\[ w_{ij} = \frac{q_i^T v_j}{\sqrt{d_k}} \]
+
+5. **Output Vector**:
+   Finally, this summation results in a single output vector which captures important features relevant to both the current query and key.
+
+6. **Self-Attention Output**:
+   The final result combines
 
 **Fine-Tuned Tutor:**
 ### Self-Attention Mechanism
 
-**Definition:** A self-attention mechanism is a neural network layer that allows each element in a sequence to attend (or "look at") other elements within the same sequence.
+**Key Idea:** Each token $x_i$ is weighted by all other tokens to produce a vector of weights for each position.
 
-**Core Idea:** Each input vector $v_i$ attends to all previous vectors $\{v_1, v_2, ..., v_{i-1}\}$ through dot products with their embeddings $e_j$, then combines these weighted sums using softmax weights over time steps.
-
-**Formalization:** For every position $t \in [0..T]$: $$\textbf{Q}_t = W_q h_t$$ $$\textbf{K}_t = W_k h_t$$ $$\textbf{V}_t = W_v h_t$$ $$a_t = \frac{\textbf{Q}^T \cdot \textbf{K}}{\sqrt{d_k}} + \epsilon$$ where $\epsilon > 0$ prevents division by zero; $h_t$ denotes embedding lookup for token $t$.
+$$\textbf{Q} = \sum_{j=1}^N W_q x_j \\ \textbf{K} = \sum_{k=1}^N W_k x_k \\ \textbf{V} = \sum_{l=1}^N W_v x_l \\ \textbf{O}_i = \frac{\exp(\textbf{W}_{q,k}\cdot (\textbf{Q}_i + \textbf{K}_i))}{\sum_{m=1}^N \exp(\textbf{W}_{q,m}\cdot (\textbf{Q}_i + \textbf{K}_i))} \textbf{V}_i$$
 
 </details>
 
 ### [Explain Concept] `Explain the concept: GELU Activation Function`
-- **Base:** P=1.00, R=1.00, F1=1.00, 29.16s (320 tok)
-- **Fine-Tuned:** P=1.00, R=0.67, F1=0.80, 12.23s (135 tok)
+- **Base:** P=1.00, R=0.67, F1=0.80, 31.06s (320 tok)
+- **Fine-Tuned:** P=1.00, R=1.00, F1=1.00, 10.02s (102 tok)
 
 <details><summary>Compare Full Responses</summary>
 
 **Base Model:**
 The GELU (Gaussian Error Linear Unit) activation function is a mathematical formula used in neural networks to introduce non-linearity into the model's output. It was introduced by Google as part of their TensorFlow library.
 
-### How it works:
+### Definition:
+The GELU equation can be written as:
 
-1. **Definition**:
-   The GELU equation can be written as:
-   \[ \text{gelu}(x) = 0.5 x(1 + \tanh(\sqrt{\frac{2}{\pi}} \cdot x)) \]
+\[ \text{gelu}(x) = 0.5 x(1 + \tanh(\sqrt{\frac{2}{\pi}} \cdot x)) \]
 
-2. **Mathematical Formulation**:
-   - \( x \): This represents the input value.
-   - \( \tanh(x) \): The hyperbolic tangent of \( x \).
-   - \( \sqrt{\frac{2}{\pi}} \cdot x \): A scaling factor that helps with numerical stability during computation.
-   
-3. **Non-Linearity**:
-   Unlike ReLU or Sigmoid functions which produce binary outputs (either zero or one), GELU produces values between zero and infinity. This makes it more suitable for tasks where you need continuous predictions rather than discrete ones.
+Where \( x \) represents the input value from your network’s hidden layer or neuron.
 
-4. **Activation Function Properties**:
-   - **Smooth**: GELU has fewer discontinuities compared to other activation functions like ReLU, making it easier on the training process.
-   - **Slope at Zero**: At \( x = 0 \), GELU behaves linearly, meaning its derivative equals itself up until \( x = 0 \).
+### Explanation:
+- **\( x \)**: This is the input value that has passed through the previous layer.
+  
+- **\( \tanh(x) \)**: The hyperbolic tangent function applied element-wise to each element of the tensor `x`. 
 
-### Why Use GELU?
+- **\( \sqrt{\frac{2}{\pi}} \cdot x \)**: A scaling factor derived from the inverse error function (`erf`), which helps normalize the tanh values between -1 and 1.
 
-- **Better Performance**: In many cases
+- **\( 0.5 \times x \)**: Multiplies the scaled tanh result with half so that it lies within the range [0, 1].
+
+- **\( 1 + \tanh(\sqrt{\frac{2}{\pi}} \cdot x) \)**: Adds one to the scaled tanh result before multiplying by half again to ensure the final output remains within the desired range.
+
+This results in a smooth curve where the slope changes gradually at zero, unlike the S-shaped sigmoidal curves like
 
 **Fine-Tuned Tutor:**
 ### **GELU (Guassian Error Linear Unit)**
-**Formula:** $f(x)=\frac{x}{1+\exp(-x)}$
-- **Pros:** Non-linear activation function that avoids exploding gradients.
-- **Cons:** Slightly less expressive than ReLU or Swish due to its non-linearity.
+**Definition:** A smooth approximation of ReLU.
+**Formula:** $gelu(x)=\frac{1}{2}x(1+e^{-t})$ where $t=\sqrt{\ln 4}$.
 
----
-
-### **Swish Activation Function**
-**Formula:** $\sigma(\alpha x)$ where $\sigma$ is sigmoid ($\tanh^{-1}$).
-- **Advantages:** Faster convergence with similar performance as ReLU but better at handling negative inputs.
-- **Disadvantage:** Less interpretable compared to linear activations like ReLU.
+**Properties:**
+- Smooth transition between linear ($ReLU$) and hyperbolic tangent ($Tanh$).
+- Scales activations similarly to a normal distribution.
+- Avoids exploding gradients in deep networks.
 
 </details>
 
 ### [Answer Question] `Answer the question: What is the difference between L1 and L2 regularization in terms of geometry, sparsity, and optimization?`
-- **Base:** P=1.00, R=0.75, F1=0.86, 32.12s (320 tok)
-- **Fine-Tuned:** P=1.00, R=0.25, F1=0.40, 9.14s (94 tok)
+- **Base:** P=1.00, R=0.75, F1=0.86, 32.31s (320 tok)
+- **Fine-Tuned:** P=1.00, R=0.25, F1=0.40, 13.01s (146 tok)
 
 <details><summary>Compare Full Responses</summary>
 
 **Base Model:**
-L1 (Least Absolute Shrinkage and Selection Operator) and L2 (Ridge Regression) regularizations both aim to prevent overfitting by adding a penalty term to the loss function during training. However, they differ significantly in their geometric properties, sparsity characteristics, and how they affect model complexity.
+L1 (Least Absolute Shrinkage and Selection Operator) and L2 (Ridge Regression) regularizations are two common techniques used to prevent overfitting by adding a penalty term to the loss function during training.
 
 ### Geometry
 
-- **L1 Regularization**: This method adds a penalty equal to the absolute value of each coefficient multiplied by lambda. The resulting coefficients can be either zero or non-zero but tend towards zeros more frequently than not.
+- **L1 Regularization**:
+  - In geometric terms, L1 regularization adds a constraint that encourages sparse solutions.
+  - It works by setting all but one feature's coefficients to zero, effectively performing feature selection.
   
-  - Geometrically, this means that after applying L1 regularization, many features will have weights set exactly to zero because the sum of all feature weights becomes very small due to the large penalties for having any weight at all. Essentially, it encourages sparse solutions where only some features contribute meaningfully to predictions.
-
-- **L2 Regularization**: In contrast, L2 regularization adds a penalty proportional to the square of each coefficient's magnitude multiplied by lambda. It does not force individual coefficients to become exactly zero; rather, it shrinks them toward zero while keeping most nonzero values intact.
-
-  - Mathematically, L2 regularization leads to smaller changes in the coefficients compared to L1 regularization when there are already significant differences among coefficients. Therefore, L2 tends to preserve larger coefficients relative to L1.
+- **L2 Regularization**:
+  - For L2 regularization, it also imposes a norm on the weights vector, but this time with respect to the Euclidean distance.
+  - This results in each weight being penalized equally regardless of its magnitude or sign.
+  
+In summary, L1 regularization tends to create sparse models where only some features have non-zero coefficients, while L2 regularization creates more balanced models where no single feature has a significant coefficient.
 
 ### Sparsity
 
-- **Sparsity** refers to the property of having few or no elements being zero in the solution vector. Both L1 and L2 regularization encourage sparsity through different mechanisms:
+- **Sparsity**: Both L1 and L2 regularization can lead to sparse models because they encourage certain features to be set to zero. However, how much sparsity is achieved depends on the specific implementation and parameters chosen for these methods.
+  
+- **L1 Regularization** typically achieves higher levels of sparsity as it forces many coefficients to exactly zero, which means fewer features will contribute significantly to predictions. The number of zeros produced varies depending on the dataset size relative to the number of features selected.
 
-  - **L1 Regularization** promotes sp
+- **L2 Regularization** generally leads to less severe sparsity; most coefficients remain nonzero, although their values may decrease slightly due to the added
 
 **Fine-Tuned Tutor:**
 ### Difference Between L1 and L2 Regularization
 
 **Geometry:**  
-- **L1 (Sparsity):** Encodes a sparse solution where many coefficients are zero.
-- **L2 (Smoothness):** Smoothes out solutions with small changes.
+- **L1 (Sparsity):** Encodes sparse solutions by setting many weights to zero.
+- **L2 (Smoothness):** Smoothly shrinks all coefficients towards 0.
+
+**Sparsity:**  
+- **L1:** Sparsest solution but can be unstable due to large penalty for small weight changes.
+- **L2:** More stable with a trade-off between smoothness and sparsity.
 
 **Optimization:**  
-- **L1:** Hard constraint on nonzero entries; convex but slow to converge.
-- **L2:** Soft penalty that encourages smoothness; nonconvex but faster convergence.
+- **L1:** Non-differentiable at zeros leads to saddle points; gradient descent may get stuck or diverge.
+- **L2:** Differentiable everywhere makes training more robust against local minima.
 
 </details>
 
 ### [Answer Question] `Answer the question: Why do Transformers scale dot-product attention by 1/sqrt(d_k), and what happens without scaling?`
-- **Base:** P=1.00, R=0.33, F1=0.50, 31.24s (320 tok)
-- **Fine-Tuned:** P=1.00, R=0.33, F1=0.50, 17.79s (196 tok)
+- **Base:** P=1.00, R=0.67, F1=0.80, 31.41s (320 tok)
+- **Fine-Tuned:** P=1.00, R=0.33, F1=0.50, 20.82s (236 tok)
 
 <details><summary>Compare Full Responses</summary>
 
 **Base Model:**
-Transformers use a technique called scaled-dot product attention to improve efficiency in their neural network operations. The reason for this is that it helps with numerical stability during matrix multiplication.
+In transformer models like those used in language processing tasks (e.g., BERT or GPT-3), the self-attention mechanism is a key component that allows for efficient computation of weighted sums across different positions within sequences.
 
-### Scaled Dot-Product Attention
+The core idea behind this approach is to compute how much each position "looks" at other positions in the sequence. This can be thought of as measuring similarity between elements based on their relative positions. The use of dot product attention helps capture these positional relationships effectively but does not inherently handle non-linearities well due to its linear nature with respect to weights.
 
-In standard dot-product attention (also known as self-attention or multi-head attention), each element of the query vector \( Q \) is multiplied by every element of the key vector \( K \). This results in a dense matrix-vector multiplication:
+### Scaling Dot Product Attention
 
-\[ V = QK^T / d_k \]
+To address some limitations of dot product attention, transformers introduce a technique called **softmax normalization**. Specifically, they multiply the output of the dot product operation by `1 / sqrt(d_k)`, where:
+- \( d_k \) represents the dimensionality of the keys (i.e., number of distinct words).
 
-where:
-- \( Q \) is the query tensor,
-- \( K \) is the key tensor,
-- \( V \) is the value tensor,
-- \( d_k \) is the dimensionality of the keys.
+This multiplication serves two main purposes:
 
-The result is then normalized using the square root of the number of dimensions (\(d_k\)):
+1. **Normalization**: It normalizes the values so that they sum up to one when summed over all possible keys.
+2. **Non-linearity Handling**: By applying softmax, it ensures that the model's predictions remain bounded and avoid exploding gradients during training.
 
-\[ V_{ij} = \frac{Q_i K_j}{\sqrt{d_k}} \]
+Without scaling, the dot product would simply return a value between -∞ and +∞ depending on the magnitudes of the input vectors. Without any form of normalization, such large outputs could lead to numerical instability issues during backpropagation, making optimization difficult.
 
-This normalization ensures that all elements have approximately equal weight when summed over rows or columns. Without scaling, if one term was much larger than others, it would dominate the sum, leading to instability due to overflow or underflow issues.
+### Example Calculation
 
-By dividing each element by \( \sqrt{d_k} \), we ensure that no single term dominates, making the computation more stable and efficient.
+Let’s consider a simple example using the formula for scaled dot product attention:
 
-### What Happens Without Scaling?
-
-If you were to perform the same operation but without scaling, you'd end up with something like:
-
-\[ V_{ij} = Q_i K_j \]
-
-Without any form of normalization, there's no guarantee that terms will
+Given two matrices representing queries (`Q
 
 **Fine-Tuned Tutor:**
 ### Question:
-Why does Transformer use $QK^T/S$ instead of just $QK^T$, and why is this better?
+Why do Transformers scale dot-product attention by $1/\sqrt{d_k}$, and what happens without scaling?
 
-### Answer:
+**Key Insight:** Scaling helps avoid numerical instability in matrix multiplication.
 
-The key idea behind self-attention in transformers (and other neural networks) is to compute a weighted sum over all positions that best captures information about both past and future context.
+---
 
-**Without Scaling:** $$\text{softmax}(QW/K)=\frac{\mathbf{q}^\top \mathbf{k}}{\sqrt{d_k}}$$
+### Worked Example:
 
-This results in each position's weights being dominated by its own neighbors because they have higher similarity scores than distant ones.
-  
-**With Scaling:** $$\text{softmax}\left(\frac{Q}{\sqrt{d_k}} W / K\right)\approx \frac{\mathbf{q}^\top \mathbf{k}}{\sqrt{d_k}}$$
+Given two matrices $\mathbf{Q} \in \mathbb{R}^{(H \times d)}$ (query) and $\mathbf{K} \in \mathbb{R}^{(D \times d)}$ (key), compute their scaled dot product as follows:
 
-Now every point gets roughly equal weight from others; distances matter equally again.
+$$\frac{\mathbf{Q}^T \cdot \mathbf{K}}{\sqrt{d_K}} = \sum_{i=0}^{d-1}\left(\sum_j Q_i K_j\right)^2 / \sqrt{d_K}.$$
+
+Without scaling ($\sqrt{d_K}$ instead of $1/\sqrt{d_K}$):
+
+$$\mathbf{Q}^\top \mathbf{K} = \sum_{j=0}^{d-1} (\sum_i Q_i K_j)d,$$
+which is numerically unstable due to large intermediate sums.
 
 </details>
 
 ### [Answer Question] `Answer the question: How does RMSNorm differ from standard Layer Normalization in modern LLMs?`
-- **Base:** P=1.00, R=0.75, F1=0.86, 30.93s (320 tok)
-- **Fine-Tuned:** P=1.00, R=0.75, F1=0.86, 7.76s (86 tok)
+- **Base:** P=1.00, R=0.75, F1=0.86, 29.74s (320 tok)
+- **Fine-Tuned:** P=1.00, R=0.75, F1=0.86, 9.83s (110 tok)
 
 <details><summary>Compare Full Responses</summary>
 
 **Base Model:**
-RMSNorm (Root Mean Square Norm) is a normalization technique that has been introduced to address some of the limitations of traditional layer normalization techniques used in large language models like those based on transformers. Standard Layer Normalization involves normalizing activations across all dimensions of each tensor, which can lead to issues such as exploding or vanishing gradients during training.
+RMSNorm (Root Mean Square Norm) is a normalization technique that differs significantly from standard Layer Normalization in several key aspects when applied to large language models like those used in state-of-the-art natural language processing tasks.
 
-In contrast, RMSNorm uses Root Mean Squared Error instead of mean squared error for normalization. This means it calculates the root mean square value rather than just the average value over time steps. The formula for RMSNorm is:
+### Standard Layer Normalization:
+Standard Layer Normalization was introduced by He et al. in 2015 as part of their paper "Batch Normalization: Accelerating Deep Network Training." It normalizes each feature channel independently using the following formula:
 
-\[ \text{Normalized Value} = \frac{\text{Value}}{\sqrt{\sum_{t=1}^{T}{\left(\frac{\text{Value}_t}{\mu}\right)^2}}} \]
+\[ \text{Normalized Feature} = \frac{\text{Feature} - \mu}{\sqrt{\sigma^2 + \epsilon}} \]
 
-where \( T \) is the number of timesteps, \( \mu \) is the moving average of past values, and \( \text{Value}_t \) represents the value at timestep \( t \).
+where:
+- \( \mu \) is the mean,
+- \( \sigma^2 \) is the variance,
+- \( \epsilon \) is a small constant for numerical stability.
 
-The key differences between RMSNorm and standard Layer Normalization include:
-1. **Different Metric**: RMSNorm uses Root Mean Squared Error while standard Layer Normalization uses Mean Squared Error.
-2. **Normalization Across Time Steps**: In RMSNorm, only the current value's contribution to the sum is considered; in standard Layer Normalization, contributions from previous timesteps are also taken into account.
-3. **Impact on Gradient Flow**: Since RMSNorm focuses more on recent data points, it might help mitigate problems related to gradient explosion by giving less weight to older information compared to
+This method works well with feedforward neural networks where features can be considered independent or nearly so. However, it has limitations when dealing with deep convolutional neural network architectures because the channels may not be statistically independent due to spatial dependencies between them.
+
+### RMSNorm:
+RMSNorm addresses some of these issues by introducing Root Mean Squared Value instead of just the mean value. The normalized feature becomes:
+
+\[ \text{Normalized Feature} = \frac{\text{Feature} / \max(\text{Feature})}{\sqrt{\sum_{i=1}^{n} (\log(x_i))^2}} \]
+
+Here's how RMSNorm differs from standard Layer Normalization:
+
+1. **Incorporation of Logarithmic Values**: Instead of simply taking the mean and
 
 **Fine-Tuned Tutor:**
 ### **RMSNorm vs Standard Layer Norm**
-- **Standard Layer Norm** normalizes activations across all channels.
-- **RMSNorm** uses a running mean of squared norms to scale activations.
+**Q:** What is the difference between `rmsnorm` (a variant of layer norm) and regular layer norm?
+- **Key Difference**: RMSNorm uses a running mean variance to normalize activations.
+- **Example**: In [this paper](https://arxiv.org/abs/2106.09648), authors use $x \gets x - (\mu / \sqrt{v})^T$ instead of just $\frac{x}{\sigma}$.
 
-**Key Differences:**  
-1. **Scaling**: RMSNorm scales differently for each channel; Layer Norm averages over all channels.
-2. **Stability**: RMSNorm is more stable during training due to its adaptive scaling mechanism.
+---
 
 </details>
 
 ### [Generate Example] `Generate a worked example: Perform one forward and backward pass for a single linear neuron with Mean Squared Error (MSE) loss.`
-- **Base:** P=1.00, R=0.75, F1=0.86, 30.6s (320 tok)
-- **Fine-Tuned:** P=1.00, R=0.50, F1=0.67, 19.55s (220 tok)
+- **Base:** P=1.00, R=0.75, F1=0.86, 29.43s (320 tok)
+- **Fine-Tuned:** P=1.00, R=0.25, F1=0.40, 17.76s (207 tok)
 
 <details><summary>Compare Full Responses</summary>
 
 **Base Model:**
-Sure! Let's go through the process of performing both a forward and backward pass on a simple linear neural network using Mean Squared Error (MSE) as our loss function.
+Sure! Let's go through the process of performing a forward and backward pass for a single linear neuron using Mean Squared Error (MSE) as our loss function.
 
-### Step 1: Define the Linear Neuron
+### Step 1: Forward Pass
 
-A linear neuron is defined by its input features \( x \), weights \( w \), bias \( b \), and output \( y = wx + b \).
+The forward pass involves computing the output of the neural network given input data. For a simple linear neuron, this is straightforward because it only has one node that takes in inputs \(x\) and produces an output \(y\).
 
-For this example:
-- Input feature vector \( x = [x_1, x_2] \)
-- Weights \( w = [w_1, w_2] \)
-- Bias \( b = -5 \)
+#### Input Data:
+Let’s say we have an input vector \(\mathbf{x} = [2, -3]\). We want to compute the output of the neuron when its weights are set to \([0.5, 0.7]\).
 
-The activation equation becomes:
-\[ y = w_1 x_1 + w_2 x_2 - 5 \]
+#### Weighted Sum:
+First, calculate the weighted sum before applying any activation function. The formula is:
 
-### Step 2: Forward Pass
+\[ z = w_1 x_1 + w_2 x_2 \]
 
-In the forward pass, we compute the prediction before applying any non-linear transformation or loss calculation.
-1. **Compute the weighted sum**:
-   \[ z = w_1 x_1 + w_2 x_2 \]
-   
-2. **Add the bias term**:
-   \[ z = w_1 x_1 + w_2 x_2 - 5 \]
+Substitute the values from your problem:
 
-3. **Apply the sigmoid activation function** (if applicable):
-   Since it’s just a linear neuron without an activation function in this case, no further steps are needed.
+\[ z = 0.5 \cdot 2 + 0.7 \cdot (-3) \]
+\[ z = 1 - 2.1 \]
+\[ z = -1.1 \]
 
-4. **Calculate the predicted value**:
-   \[ y_{\text{predicted}} = z \]
+So, after the forward pass, you get the value \(z = -1.1\), which will be used as the input to the sigmoid or ReLU activation function if applicable.
 
-Let's assume some values for simplicity:
-- \( x_1 = 0.5 \
+### Step 2: Backward Pass
+
+The backward pass computes how much each weight should change based on the error made during training. This helps adjust the weights so that future predictions are more correct.
+
+#### Compute Loss:
+Given the target label \(t =
 
 **Fine-Tuned Tutor:**
 ### Worked Example
 
-**Input:** $x = [1, 2]$, $\theta = [-0.5, -1]$.
+**Input:** $x = [1, 2]$, $\theta = [-0.5, -0.3]$.
 
-#### Forward Pass:
-$$z = \theta^T x = (-0.5)(1) + (-1)(2) = -3,$$
-$$\hat{y} = g(z) = e^{-3}, L(x; y) = -(e^{-3})y.$$
-
-#### Backward Pass:
-$$L'(x;\hat{y}) = \frac{\partial}{\partial z}(-(e^{-3})y) = -e^{-3}\cdot(-1)y = ye^{-3};$$
-$$\nabla_{\theta}L(x;y) = (\nabla_zg)^{-1}L'(x;\hat{y}) = \left(\begin{array}{cc}
--1 & 0 \\
-0 & 1 
-\end{array}\right)\left(\begin{array}{c}
--y\\
--x
-\end{array}\right).$$
+#### **Forward Pass**
+$$z_1 = x \cdot \theta^T + b = (-0.5)(1) + (-0.3)(2) + b = -0.7 + b.$$
+$$a_1 = g(z_1) = e^{-0.7} \approx 0.4968,$$ where $g(x)$ is the sigmoid function.
+$$L_{\text{forward}}(y, a_1) = L(y; a_1) = \frac{(y-a_1)^2}{2},$$ where $y=1$. Thus,
+$$L_{\text{forward}}(1, 0.4968) = \frac{(1-0.4968)^2}{2} \approx 0.023.$$
 
 </details>
 
 ### [Generate Example] `Generate a worked example: Compute the Softmax probabilities and Cross-Entropy loss for logits [2.0, 1.0, 0.1] when class 0 is true.`
-- **Base:** P=1.00, R=0.33, F1=0.50, 30.99s (320 tok)
-- **Fine-Tuned:** P=1.00, R=0.33, F1=0.50, 28.87s (319 tok)
+- **Base:** P=1.00, R=0.33, F1=0.50, 30.47s (320 tok)
+- **Fine-Tuned:** P=1.00, R=0.33, F1=0.50, 27.75s (320 tok)
 
 <details><summary>Compare Full Responses</summary>
 
 **Base Model:**
-To compute the softmax probabilities and cross-entropy loss given the logits \([2.0, 1.0, 0.1]\) where class 0 is considered to be true (i.e., \(p_0 = 1\)), follow these steps:
+To compute the softmax probabilities and cross-entropy loss given the logits \([2.0, 1.0, 0.1]\) where class 0 is considered as true (i.e., \(y = 0\)), follow these steps:
 
 ### Step 1: Compute the Softmax Probabilities
 
-The softmax function converts raw scores into probability distributions over classes.
+The softmax function converts any real-valued vector into a probability distribution over multiple classes.
 
-Given:
-\[ p_0 = 1 \]
-\[ p_1 = 2 \]
-\[ p_2 = 0.1 \]
+Given logits:
+\[ \mathbf{z} = [2.0, 1.0, 0.1] \]
 
-First, calculate the exponentials of each score:
-\[ e^{p_0} = e^1 = e \approx 2.7183 \]
-\[ e^{p_1} = e^2 \approx 7.3891 \]
-\[ e^{p_2} = e^{-0.1} \approx 0.8564 \]
+First, calculate the exponentials of each element in the logits array to normalize them so that their sum equals one.
+\[ e^{\mathbf{z}} = [e^{2}, e^{1}, e^{0.1}] \]
+Using approximate values from the exponential function:
+\[ e^{2} \approx 7.389 \]
+\[ e^{1} \approx 2.718 \]
+\[ e^{0.1} \approx 1.128 \]
 
-Next, normalize these values so that they sum up to 1.
-\[ S = \frac{e^{p_0}}{\sum_{k=0}^{n} e^{p_k}} \]
-where \( n \) is the number of classes.
-
-Summing the exponents:
-\[ \sum_{k=0}^{n} e^{p_k} = e + 7.3891 + 0.8564 \approx 10.2455 \]
-
-Now, divide each exponential by this total sum:
-\[ p_0' = \frac{e}{1
+Now, divide each value by the sum of all elements to get the normalized probabilities:
+\[ p_0 = \frac{e^{2}}{e^{2} + e^{1} + e^{0.1}} \]
+\[ p_1 = \frac{e^{1}}{e^{2} + e^{1} + e^{0.1}} \]
+\[ p_2 = \frac{e^{0.1}}{e^{2} + e^{1} + e
 
 **Fine-Tuned Tutor:**
 ### Worked Example
 
-**Given:** Logits $[2.0, 1.0, 0.1]$ with label $y = 0$.
+**Given:** 
+$$\textbf{logits} = \begin{bmatrix}
+    2.0 \\
+    1.0 \\
+    0.1
+\end{bmatrix}, \quad \textbf{true label} = 0.$$
 
-#### Step 1: Compute $\exp(\mathbf{z})$
-$$\begin{bmatrix}
-e^{2} & e^{\log(2)} \\
-e^{-1} & e^{\log(-1)} \\
-e^{-0.1} & e^{\log(0.1)}
-\end{bmatrix} \approx 
-\begin{bmatrix}
-7.389 & 1.45 \\
-0.135 & -0.693 \\
-0.817 & 0.063
-\end{bmatrix}.$$
+#### Step 1: Compute $\exp(\mathbf{x})$
+$$e^{x_0} &= e^{\color{red}{2}} \approx 7.389,$$
+$$e^{x_1} &= e^{\color{blue}{1}} \approx 2.718,$$
+$$e^{x_2} &= e^{\color{green}{0.1}} \approx 1.105.$$
 
 #### Step 2: Normalize to get Probabilities
-$$P(y=0) = \frac{p_0}{p_0 + p_1}, P(y=1) = \frac{p_1}{p_0 + p_1} \rightarrow (0.76, 0.24).$$
-
-#### Step 3: Calculate Loss Using Cross Entropy Formula
-$$L_{CE}(y,\hat y) = -(y_i \log (\hat z_i)),$$
-where $i = 0$. Thus,
-$$L_{CE}(0, (0.76, 0.24)) = -0.76 \cdot \log(0.76) \approx 0.28.$$
+$$p_{\text{softmax}(0)} = \frac{e^{x_0}}{\sum_i e^{x_i}} \approx \frac{7.389}{7.389 + 2.718 + 1.105} \approx 0.644,$$
+$$p_{\text{softmax}(1)} = \frac{e^{x_1}}{\sum_i e^{x_i}} \approx \frac{2.718}{7.389 + 2.718 + 1.105} \approx 0.208,$$
+$$p_{\text{softmax}(2)} = \
 
 </details>
 
 ### [Generate Example] `Generate a worked example: Evaluate tanh(0.0) and its derivative, and compute one gradient descent step for a single neuron y_hat = tanh(w*x) with x=1.0, w=0.0, target y=1.0, lr=0.1, and MSE loss 0.5*(y_hat - y)^2.`
-- **Base:** P=1.00, R=0.67, F1=0.80, 32.78s (320 tok)
-- **Fine-Tuned:** P=1.00, R=1.00, F1=1.00, 19.53s (215 tok)
+- **Base:** P=1.00, R=0.67, F1=0.80, 30.32s (320 tok)
+- **Fine-Tuned:** P=1.00, R=0.67, F1=0.80, 28.82s (320 tok)
 
 <details><summary>Compare Full Responses</summary>
 
 **Base Model:**
-To evaluate the hyperbolic tangent (tanh) function at \(x = 0\), we start by recalling that \(\text{tanh}(z)\) is defined as:
-\[ \text{tanh}(z) = \frac{\sinh(z)}{\cosh(z)} = \frac{e^z - e^{-z}}{e^z + e^{-z}} \]
+To evaluate the hyperbolic tangent (tanh) function at \(x = 0\), we use the formula:
+\[ \text{tanh}(x) = \frac{\sinh(x)}{\cosh(x)} = \frac{(e^x + e^{-x})}{(e^x - e^{-x})} \]
+For \(x = 0\):
+\[ \text{tanh}(0) = \frac{e^0 + e^{-0}}{e^0 - e^{-0}} = \frac{1+1}{1-1} = \infty \]
 
-For \(z = 0\):
-\[ \text{tanh}(0) = \frac{e^0 - e^{-0}}{e^0 + e^{-0}} = \frac{1 - 1}{1 + 1} = \frac{0}{2} = 0 \]
+The derivative of the hyperbolic tangent is given by:
+\[ \frac{d}{dx}\left(\text{tanh}(x)\right) = \frac{1-\text{tanh}^2(x)}{\text{tanh}^3(x)} \]
+At \(x = 0\):
+\[ \frac{d}{dx}\left(\text{tanh}(x)\right)|_{x=0} = \frac{1-\text{tanh}^2(0)}{\text{tanh}^3(0)} = \frac{1-1}{1} = 0 \]
 
-Next, let's find the derivative of \(\text{tanh}(z)\). The derivative of \(\text{tanh}(z)\) can be found using the quotient rule or recognizing it from the derivatives of exponential functions.
+Now let's consider the neural network model where \(y\) is the output from this activation function applied to some input \(x\). The goal is to minimize the mean squared error (MSE) between the predicted value \(y^{hat}\) and the actual value \(y\).
 
-The derivative of \(\text{tanh}(z)\) is given by:
-\[ \frac{d}{dz}\left[\text{tanh}(z)\right] = \frac{1}{\cosh^2(z)} \]
-where \(\cosh(z) = \sqrt{1 + z^2}\).
-
-At \(z = 0\):
-\[ \frac{d}{dz}\left[\text{tanh}(z)\right]\bigg|_{z=0} = \frac{1}{\cosh^2(0)} = \frac{1
+Given that
 
 **Fine-Tuned Tutor:**
 ### Worked Example
 
-**Step 1:** Compute `tanh(x)` at $x=0$.
-$$\text{tanh}(0)=0.$$
+**Step 1:** Compute `tanh(0.0)`.
 
-**Step 2:** Calculate the partial derivatives of $\frac{\partial L}{\partial \theta}$:
-$$\begin{align*}
-&\frac{\partial L}{\partial \theta}=\left(\frac{x-y}{1+x^2}\right)\cdot\frac{\partial x}{\partial \theta}\\[6pt]
-&=-\frac{1+y}{1+xy^2}.
-\end{align*}$$
+$$ \text{tanh}(0.0) = 0.0 $$
 
-**Step 3:** Update weights using gradient descent rule:
-$$w_{new}=w-\eta\frac{\partial L}{\partial \theta},\\[4pt]
-\text{i.e., } w_{new}=0-(-0.1\times\frac{-1+1}{1+(1)(1)^2})\\[8pt] 
-\Rightarrow w_{new}=0.09.$$
+**Step 2:** Find the partial derivatives of $f$ at $(x,w)$:
+
+$$\frac{\partial f}{\partial x} = (w^T + I)(I-w^Tx)\nabla_x\tanh(x),\\ 
+\frac{\partial f}{\partial w} = (\mathbf{1}-x^\top\nabla_y\tanh(x))\odot(\nabla_x\tanh(x)).$$
+
+Here $\nabla_y\tanh(x)=1-x^2$, so we have:
+- **Gradient wrt $x$:**
+  $$\nabla_x\tanh(x) = \begin{bmatrix}
+    1 \\
+    1 \\
+    1 \\
+    \vdots \\
+    1 \\
+  \end{bmatrix},$$
+- **Gradient wrt $w$:**
+  $$\nabla_w\tanh(x) = \begin{bmatrix}
+    1 & 3 & 5 & \dots & 97 \\
+  \end{bmatrix}\cdot\left[\begin{array}{c}
+    0.4 \\
+    0.8 \\
+    1.2 \\
+    \vdots \\
+    200 \\
+  \end{array}\right].$$
+
+**Step 3:** Perform one update using SGD.
 
 </details>

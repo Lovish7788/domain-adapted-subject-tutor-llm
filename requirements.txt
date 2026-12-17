@@ -11,3 +11,4 @@ datasets>=3.0.0
 gradio>=5.0.0
 scipy
 matplotlib
+fpdf2
